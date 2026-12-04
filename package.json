@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Web Dev III Lab 4 - Secure Connect and Communication Platform",
   "main": "src/server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node src/server.js",
     "test": "node tests/verify.js"

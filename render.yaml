@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: assignment-4-backend-dev
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.15.0
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 2h
+      - key: BCRYPT_SALT_ROUNDS
+        value: 10
+      - key: DB_PATH
+        value: ./data/secure_connect.db

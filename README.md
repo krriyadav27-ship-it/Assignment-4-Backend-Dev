@@ -60,3 +60,8 @@ A modular Node.js & Express backend implementing stateless JWT authentication, b
 - **Handshake Auth**: Pass JWT via `io({ auth: { token } })` or `Authorization: Bearer <token>`. Unauthenticated connections are rejected.
 - **Client → Server**: `join_room`, `send_message`, `typing`, `stop_typing`
 - **Server → Client**: `room_history`, `receive_message`, `online_users`, `user_joined`, `user_left`, `user_typing`, `notification`
+
+## Deployment (Render)
+Includes [`render.yaml`](render.yaml) and Node `>=22.13.0` in `package.json` for one-click deployment on Render:
+- Deploy URL: `https://render.com/deploy?repo=https://github.com/krriyadav27-ship-it/Assignment-4-Backend-Dev`
+

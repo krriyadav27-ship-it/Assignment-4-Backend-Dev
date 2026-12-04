@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Connect & Communication Platform</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; padding: 24px; background: #0f172a; color: #e2e8f0; }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .subtitle { color: #94a3b8; margin-bottom: 20px; font-size: 0.92rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 1.1rem; color: #38bdf8; }
+    label { display: block; font-size: 0.82rem; color: #cbd5e1; margin-top: 8px; }
+    input, textarea, select { width: 100%; padding: 8px 10px; margin-top: 4px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+    button { margin-top: 10px; padding: 8px 14px; border: none; border-radius: 6px; background: #0284c7; color: #fff; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #475569; }
+    button.danger { background: #dc2626; }
+    .status { margin-top: 10px; padding: 8px; border-radius: 6px; background: #0f172a; font-size: 0.82rem; white-space: pre-wrap; word-break: break-word; max-height: 150px; overflow-y: auto; }
+    .list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+    .item { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 10px; font-size: 0.86rem; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #0369a1; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <h1>Secure Connect &amp; Communication Platform</h1>
+  <div class="subtitle">Lab 4 Test Console — JWT Auth, RBAC, Notes CRUD, EventEmitter Audit &amp; Socket.IO Chat</div>
+
+  <div class="grid">
+    <!-- Auth Card -->
+    <div class="card">
+      <h2>1. Authentication (Signup / Login)</h2>
+      <div id="authUserBadge" class="subtitle">Not authenticated</div>
+      <label>Name (for signup)</label>
+      <input id="authName" placeholder="Alice" />
+      <label>Email</label>
+      <input id="authEmail" placeholder="alice@example.com" />
+      <label>Password</label>
+      <input id="authPassword" type="password" placeholder="secret123" />
+      <label>Role (for signup)</label>
+      <select id="authRole">
+        <option value="user">user</option>
+        <option value="admin">admin</option>
+      </select>
+      <div class="row">
+        <button onclick="signup()">Signup</button>
+        <button onclick="login()">Login</button>
+        <button class="secondary" onclick="logout()">Logout</button>
+      </div>
+      <div id="authOutput" class="status">Ready.</div>
+    </div>
+
+    <!-- Notes Card -->
+    <div class="card">
+      <h2>2. Protected Notes API</h2>
+      <label>Title</label>
+      <input id="noteTitle" placeholder="Meeting Notes" />
+      <label>Content</label>
+      <textarea id="noteContent" rows="2" placeholder="Discuss JWT + Socket.IO architecture"></textarea>
+      <div class="row">
+        <button onclick="createNote()">Create Note</button>
+        <button class="secondary" onclick="loadNotes()">Refresh Notes</button>
+      </div>
+      <div id="notesList" class="list"></div>
+    </div>
+
+    <!-- Socket.IO Chat Card -->
+    <div class="card">
+      <h2>3. Real-Time Chat (Socket.IO)</h2>
+      <div class="row">
+        <input id="chatRoom" value="general" placeholder="Room name" />
+        <button onclick="connectChat()">Connect</button>
+        <button class="secondary" onclick="joinRoom()">Join Room</button>
+      </div>
+      <div id="chatOnline" class="subtitle" style="margin-top:8px;">Disconnected</div>
+      <div id="chatMessages" class="list"></div>
+      <div class="row" style="margin-top:8px;">
+        <input id="chatInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter') sendChat()" />
+        <button onclick="sendChat()">Send</button>
+      </div>
+    </div>
+
+    <!-- Admin RBAC Card -->
+    <div class="card">
+      <h2>4. Admin Panel (RBAC: admin only)</h2>
+      <div class="row">
+        <button onclick="loadAdmin('/api/admin/users')">View Users</button>
+        <button onclick="loadAdmin('/api/admin/notes')">All Notes</button>
+        <button onclick="loadAdmin('/api/admin/audit-logs')">Audit Logs</button>
+      </div>
+      <div id="adminOutput" class="status">Requires an admin JWT token.</div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    let token = localStorage.getItem('sc_token') || '';
+    let currentUser = null;
+    let socket = null;
+
+    function setAuthState(user, jwtToken) {
+      currentUser = user;
+      token = jwtToken || '';
+      if (token) localStorage.setItem('sc_token', token);
+      else localStorage.removeItem('sc_token');
+
+      document.getElementById('authUserBadge').innerHTML = user
+        ? `Signed in as <strong>${user.name}</strong> <span class="badge">${user.role}</span>`
+        : 'Not authenticated';
+    }
+
+    async function api(path, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(path, { ...options, headers });
+      const data = await res.json();
+      return { status: res.status, data };
+    }
+
+    async function signup() {
+      const res = await api('/api/auth/signup', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: document.getElementById('authName').value,
+          email: document.getElementById('authEmail').value,
+          password: document.getElementById('authPassword').value,
+          role: document.getElementById('authRole').value,
+        }),
+      });
+      document.getElementById('authOutput').textContent = JSON.stringify(res, null, 2);
+      if (res.data.success) {
+        setAuthState(res.data.data.user, res.data.data.token);
+        loadNotes();
+      }
+    }
+
+    async function login() {
+      const res = await api('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: document.getElementById('authEmail').value,
+          password: document.getElementById('authPassword').value,
+        }),
+      });
+      document.getElementById('authOutput').textContent = JSON.stringify(res, null, 2);
+      if (res.data.success) {
+        setAuthState(res.data.data.user, res.data.data.token);
+        loadNotes();
+      }
+    }
+
+    function logout() {
+      setAuthState(null, '');
+      if (socket) {
+        socket.disconnect();
+        socket = null;
+      }
+      document.getElementById('authOutput').textContent = 'Logged out.';
+      document.getElementById('notesList').innerHTML = '';
+      document.getElementById('chatOnline').textContent = 'Disconnected';
+    }
+
+    async function createNote() {
+      const res = await api('/api/notes', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: document.getElementById('noteTitle').value,
+          content: document.getElementById('noteContent').value,
+        }),
+      });
+      if (!res.data.success) alert(res.data.message);
+      else {
+        document.getElementById('noteTitle').value = '';
+        document.getElementById('noteContent').value = '';
+        loadNotes();
+      }
+    }
+
+    async function loadNotes() {
+      const res = await api('/api/notes');
+      const container = document.getElementById('notesList');
+      if (!res.data.success) {
+        container.innerHTML = `<div class="item">${res.status}: ${res.data.message}</div>`;
+        return;
+      }
+      container.innerHTML = res.data.data.notes.map((n) => `
+        <div class="item">
+          <strong>#${n.id} ${n.title}</strong>
+          <div>${n.content}</div>
+          <button class="danger" style="padding:4px 8px;margin-top:6px;" onclick="deleteNote(${n.id})">Delete</button>
+        </div>
+      `).join('') || '<div class="item">No notes yet.</div>';
+    }
+
+    async function deleteNote(id) {
+      await api(`/api/notes/${id}`, { method: 'DELETE' });
+      loadNotes();
+    }
+
+    function appendChatLine(html) {
+      const box = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = html;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function connectChat() {
+      if (!token) return alert('Log in first to connect with a JWT token.');
+      if (socket) socket.disconnect();
+      const room = document.getElementById('chatRoom').value || 'general';
+      socket = io({ auth: { token }, query: { room } });
+
+      socket.on('connect_error', (err) => {
+        document.getElementById('chatOnline').textContent = err.message;
+      });
+
+      socket.on('room_history', ({ room, messages }) => {
+        document.getElementById('chatMessages').innerHTML = '';
+        messages.forEach((m) => {
+          appendChatLine(`<strong>${m.senderName}</strong> <span class="badge">${m.senderRole}</span>: ${m.content}`);
+        });
+      });
+
+      socket.on('receive_message', (m) => {
+        appendChatLine(`<strong>${m.senderName}</strong> <span class="badge">${m.senderRole}</span>: ${m.content}`);
+      });
+
+      socket.on('online_users', ({ room, users }) => {
+        document.getElementById('chatOnline').textContent =
+          `Room #${room} — Online (${users.length}): ${users.map((u) => u.name).join(', ')}`;
+      });
+
+      socket.on('notification', (n) => {
+        appendChatLine(`<em>[Notification] ${n.message}</em>`);
+      });
+    }
+
+    function joinRoom() {
+      if (!socket) return connectChat();
+      const room = document.getElementById('chatRoom').value || 'general';
+      socket.emit('join_room', { room });
+    }
+
+    function sendChat() {
+      if (!socket) return alert('Connect to chat first.');
+      const input = document.getElementById('chatInput');
+      const room = document.getElementById('chatRoom').value || 'general';
+      if (!input.value.trim()) return;
+      socket.emit('send_message', { room, content: input.value });
+      input.value = '';
+    }
+
+    async function loadAdmin(endpoint) {
+      const res = await api(endpoint);
+      document.getElementById('adminOutput').textContent = JSON.stringify(res, null, 2);
+    }
+
+    if (token) {
+      api('/api/auth/me').then((res) => {
+        if (res.data.success) {
+          setAuthState(res.data.data.user, token);
+          loadNotes();
+        } else {
+          setAuthState(null, '');
+        }
+      });
+    }
+  </script>
+</body>
+</html>

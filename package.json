@@ -1,0 +1,27 @@
+{
+  "name": "secure-connect-platform",
+  "version": "1.0.0",
+  "description": "Web Dev III Lab 4 - Secure Connect and Communication Platform",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node tests/verify.js"
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "jwt",
+    "bcrypt",
+    "socketio",
+    "eventemitter",
+    "rbac"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "socket.io": "^4.8.1"
+  }
+}
